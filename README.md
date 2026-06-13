@@ -1,120 +1,167 @@
-## Introduction
+# Bard Vulnerability Assessment
 
-The Bard Vulnerability Assessment application serves as a proof-of-concept (PoC) tool, showcasing the practical application of AI (LLMs) in producing precise vulnerability analysis results. This application seamlessly incorporates multiple modules, such as the Bard API, Python-Nmap, and DNSResolver, to conduct comprehensive network vulnerability assessments, DNS enumeration, and other related tasks.
+Bard Vulnerability Assessment (BVA) is a Python CLI proof of concept that combines
+network reconnaissance utilities with LLM-assisted reporting. It wraps Nmap scans,
+DNS enumeration, subdomain enumeration, and GeoIP lookup behind a terminal menu and
+command-line interface.
+
+> **Authorized use only:** run this tool only against systems you own or have
+> explicit permission to test. The project is intended for security learning,
+> lab environments, and defensive assessment workflows.
+
+## Recruiter Snapshot
+
+- **Domain:** Security tooling / Python automation
+- **Problem:** Turn raw reconnaissance output into more readable assessment notes
+- **Core skills shown:** CLI design, Python scripting, Nmap automation, DNS
+  analysis, API integration, terminal UI with Rich
+- **Project status:** Proof of concept. The AI provider integration uses Google's
+  older Generative Language `text-bison-001` endpoint and should be modernized
+  before production use.
 
 ## Features
 
-- Integration with Google Bard AI for enhanced vulnerability analysis.
-- Network vulnerability scanning using Python-Nmap.
-- DNS enumeration to identify subdomains.
-- Interactive terminal menu for ease of use.
-- Detailed reporting with AI-generated insights.
-- Support for different scan profiles.
+- Nmap-based host and service scanning through `python-nmap`
+- DNS record enumeration with `dnspython`
+- Subdomain enumeration from a configurable wordlist
+- GeoIP lookup for IP address context
+- Rich-powered terminal menu and formatted output tables
+- LLM-assisted summaries for Nmap and DNS results
+- Five predefined Nmap scan profiles
+
+## Tech Stack
+
+- Python
+- python-nmap
+- dnspython
+- requests
+- python-dotenv
+- Rich
+- Google Generative Language API (`text-bison-001`, legacy)
+
+## Project Structure
+
+```text
+bard_VA.py                  CLI entry point and interactive menu
+commands/
+  dns_recon.py              DNS enumeration and AI summary integration
+  geo.py                    GeoIP lookup
+  port_scanner.py           Nmap scan profiles and AI summary integration
+  subdomain.py              Wordlist-based subdomain checks
+lists/default.txt           Default subdomain wordlist
+images/                     README screenshots
+requirements.txt            Python dependencies
+documentation.md            Additional notes
+```
 
 ## Requirements
 
-- Python
-- All the packages mentioned in the requirements.txt file
-- Bard API (MakerSuite Palm)
-- IPGeolocation API
+- Python 3.10+
+- Nmap installed and available on your system path
+- Dependencies from `requirements.txt`
+- Google Generative Language API key for AI summaries
+- Optional GeoIP lookup support through the included GeoIP command
 
-### Import packages
-
-```bash
-cd package && pip install .
-```
-
-## Usage CLI
-
-- First Change the "BARD_API_KEY" "GEOIP_API_KEY" and part of the code with Bard api key and the IPGeolocation API key in the `.env` file
+## Setup
 
 ```bash
-GEOIP_API_KEY = ''
-BARD_API_KEY = ''
-```
+git clone https://github.com/elsayed07/Bard-VA.git
+cd Bard-VA
 
-- second install the packages
+python -m venv .venv
+.venv\Scripts\activate  # Windows
+# source .venv/bin/activate  # macOS/Linux
 
 pip install -r requirements.txt
+```
 
-- run the code python bard_VA.py
+Create a `.env` file:
+
+```env
+BARD_API_KEY=
+GEOIP_API_KEY=
+```
+
+## Usage
+
+Show the Rich help menu:
 
 ```bash
-# Specify target with the attack
-python bard_VA.py --target "IP" --attack dns/nmap
-
-# Specify target and profile for nmap
-python bard_VA.py --target "IP" --attack nmap --profile "1-5"
-
-# Specify target for DNS no profile needed
-python bard_VA.py --target "IP or host" --attack dns
-
-# Specify target for Subdomain Enumeration no profile used default list file
-python bard_VA.py --target "host" --attack sub
-
-# Specify target for Subdomain Enumeration no profile used custom list file
-python bard_VA.py --target "host" --attack sub --list "PATH to FILE"
-
-# Specify target for geolocation lookup
-python bard_VA.py --target "IP" --attack geo
+python bard_VA.py --r help
 ```
-- Interactive step by step cli interface
 
-#### CLI Interface Option
+Run the interactive menu:
+
 ```bash
 python bard_VA.py --menu True
-┏━━━━━━━━━┳━━━━━━━━━━━━━━━━┓
-┃ Options ┃ Utility        ┃
-┡━━━━━━━━━╇━━━━━━━━━━━━━━━━┩
-│ 1       │ Nmap Enum      │
-│ 2       │ DNS Enum       │
-│ 3       │ Subdomain Enum │
-│ 4       │ GEO-IP Enum    │
-│ q       │ Quit           │
-└─────────┴────────────────┘
-Enter your choice:
 ```
-## Understanding the code
 
-Profiles:
+Run a scan directly:
 
-| Parameter | Return data | Description           | Nmap Command                                          |
-| :-------- | :---------- | :-------------------- | :---------------------------------------------------- |
-| `p1`      | `json`      | Effective Scan        | `-Pn -sV -T4 -O -F`                                   |
-| `p2`      | `json`      | Simple Scan           | `-Pn -T4 -A -v`                                       |
-| `p3`      | `json`      | Low Power Scan        | `-Pn -sS -sU -T4 -A -v`                               |
-| `p4`      | `json`      | Partial Intense Scan  | `-Pn -p- -T4 -A -v`                                   |
-| `p5`      | `json`      | Complete Intense Scan | `-Pn -sS -sU -T4 -A -PE -PP  -PY -g 53 --script=vuln` |
+```bash
+# Nmap scan with a selected profile
+python bard_VA.py --target "127.0.0.1" --scan nmap --profile 1
 
-The nmap subprocess will carry out the scan specified by the profile. argparse will be used to supply the Ip or target. The custom nmap scan is launched first, and it contains all the necessary arguments for the scan to proceed. The scan data is then retrieved from the enormous data collection driven by nmap. Each sub-data under "tcp" in the "scan" object is labeled with the ports that are open. Once the data has been extracted, a prompt is used to send the data to the openAI API Davinci model. The prompt clearly requests a JSON output and specifies how the data should be used.
+# DNS enumeration
+python bard_VA.py --target "example.com" --scan dns
 
-## Using Bard AI
+# Subdomain enumeration with default wordlist
+python bard_VA.py --target "example.com" --scan sub
 
-Before you begin the journey, make sure to obtain an API key. Begin by visiting makersuite.google.com, where you can sign up using your Google account. Please note that access to the API may require you to join a waiting list. After signing up and potentially joining the waiting list, locate the ”Get an API key” option and click on it. Once you’ve acquired the API key, you’re all set to dive into using the API. Google offers a selection of libraries for PaLM 2. At present, access is available through Python and Node libraries, along with CURL requests.
+# Subdomain enumeration with custom wordlist
+python bard_VA.py --target "example.com" --scan sub --list "path/to/wordlist.txt"
 
-### Output
+# GeoIP lookup
+python bard_VA.py --target "8.8.8.8" --scan geo
+```
 
-- Nmap scan output:
+## Nmap Profiles
 
-![Getting Started](./images/nmap.png)
+| Profile | Description | Nmap options |
+|---|---|---|
+| `1` | Effective scan | `-Pn -sV -T4 -O -F` |
+| `2` | Simple scan | `-Pn -T4 -A -v` |
+| `3` | Low-power TCP/UDP scan | `-Pn -sS -sU -T4 -A -v` |
+| `4` | Partial intense scan | `-Pn -p- -T4 -A -v` |
+| `5` | Complete intense scan | `-Pn -sS -sU -T4 -A -PE -PP -PY -g 53 --script=vuln` |
 
-- DNS scan output:
+## Screenshots
 
-![Getting Started](./images/dns.png)
+Nmap scan output:
 
-- Subdomain Enumeration:
+![Nmap output](./images/nmap.png)
 
-![Getting Started](./images/sub.PNG)
+DNS scan output:
 
-- GEO Location output:
+![DNS output](./images/dns.png)
 
-![Getting Started](./images/geo.PNG)
+Subdomain enumeration:
 
+![Subdomain output](./images/sub.PNG)
 
-## Advantage
+GeoIP lookup:
 
-- Facilitates Advanced System Development: The integration of Bard API and the vulnerability scanner paves the way for the development of sophisticated systems entirely reliant on this powerful combination. It serves as a foundational component for building cutting-edge security solutions.
+![GeoIP output](./images/geo.PNG)
 
-- Enhances DNS Data Analysis: This integration significantly improves the analysis of DNS information, enabling the resolution of multiple records in a more refined and structured format. This enhanced capability provides a clearer and more comprehensive view of DNS data, aiding in the identification of potential vulnerabilities.
+## Limitations
 
-- Amplifies System Effectiveness: By harnessing the synergy between the Bard API and the scanner, the project amplifies the overall effectiveness of the final system. This synergy not only boosts the accuracy of vulnerability assessments but also streamlines the workflow, ultimately resulting in a more potent and efficient security solution.
+- The AI integration targets an older Google text-generation endpoint.
+- The project is a proof of concept, not a hardened vulnerability-management
+  platform.
+- Scan output quality depends on local Nmap installation, network permissions,
+  and target configuration.
+- Some CLI and menu paths should be covered by tests before relying on the tool
+  in serious workflows.
+
+## What I Would Improve Next
+
+- Replace the legacy AI endpoint with a current provider abstraction
+- Add automated tests for scan-profile selection and parser behavior
+- Add structured JSON report export
+- Add a Docker-based lab target for safe local demos
+- Add CI for linting and smoke tests
+- Split the CLI, services, and output formatting into smaller modules
+
+## License
+
+MIT
